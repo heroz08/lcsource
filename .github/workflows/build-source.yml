@@ -143,4 +143,5 @@ jobs:
             exit 0
           fi
           git commit -m "chore(source): sync source.json [skip ci]"
-          git push
+          # release 事件检出的是 tag，此时 HEAD 处于 detached 状态，必须显式指定目标分支
+          git push origin "HEAD:${{ github.event.repository.default_branch }}"
