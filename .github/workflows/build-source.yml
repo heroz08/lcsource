@@ -1,0 +1,146 @@
+name: Build IPA Source
+
+# 主线：GitHub 管「下载入库 + 静态资源（Release / icons / source.json）」，Cloudflare Worker 只做代理加速。
+#
+# 触发方式（任选其一，互不冲突）：
+#   1. 手动 / Bot 调 API 传直链：workflow_dispatch(inputs: ipa_url, custom_name, tag_name)
+#      —— iOS 快捷指令或 Bot 直接 POST 即可，不入库本地文件
+#   2. Bot 直接触发：repository_dispatch(event_type: ipa-upload / ipa-sync, client_payload: {ipa_url, custom_name, tag_name})
+#      —— 不需要 url 时 ipa-sync 只做一次对账同步
+#   3. 网页上对 Release 做发布/编辑/删除：release(published, edited, deleted)
+#   4. 直接往仓库 ipas/ 放或删 .ipa：push(**)
+#   5. 每日 00:00 UTC 定时对账兜底
+on:
+  workflow_dispatch:
+    inputs:
+      ipa_url:
+        description: "IPA 直链（留空则只做一次对账同步）"
+        required: false
+        default: ""
+      custom_name:
+        description: "可选：自定义资产名（建议 ASCII，留空自动命名 <bundleId>-<version>-<build>.ipa）"
+        required: false
+        default: ""
+      tag_name:
+        description: "存放 IPA 的 Release 标签（留空用 config 的 releaseTag）"
+        required: false
+        default: ""
+  repository_dispatch:
+    types: [ipa-upload, ipa-sync]
+  release:
+    types: [published, edited, deleted]
+  push:
+    branches: [main]
+    paths:
+      - "ipas/**"
+      - "metadata/**"
+      - "config/**"
+      - "scripts/**"
+      - ".github/workflows/build-source.yml"
+  schedule:
+    - cron: "0 0 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa-source
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      IPA_URL: ${{ github.event.inputs.ipa_url || github.event.client_payload.ipa_url || '' }}
+      CUSTOM_NAME: ${{ github.event.inputs.custom_name || github.event.client_payload.custom_name || '' }}
+      TAG_NAME: ${{ github.event.inputs.tag_name || github.event.client_payload.tag_name || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 完整历史用于取仓库内 IPA 的 commit 时间；也保证最新 source.json/icons 在手
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow (图标处理)
+        run: pip install --no-cache-dir pillow
+
+      # ── 1) 直链下载 IPA：校验 + 统一命名到 incoming/<资产名>.ipa ──────────────
+      - name: Download IPA from link
+        id: fetch
+        if: env.IPA_URL != ''
+        run: |
+          set -euo pipefail
+          python3 scripts/fetch_ipa.py --url "$IPA_URL" --name "$CUSTOM_NAME" --out-dir incoming
+
+      # ── 2) 上传到 Release（大文件存储，由 Cloudflare 反代下载）──────────────────
+      - name: Upload IPA to Release
+        if: steps.fetch.outputs.asset != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASSET_PATH: ${{ steps.fetch.outputs.path }}
+        run: |
+          set -euo pipefail
+          TAG="${TAG_NAME:-}"
+          if [ -z "$TAG" ]; then TAG=$(jq -r '.releaseTag // "apps"' config/source.config.json); fi
+          echo "目标 Release: $TAG"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --title "IPA Assets ($TAG)" \
+              --notes "source.json 使用的 IPA 存放处，由 GitHub Actions 自动维护，请勿手动删除资产。"
+          fi
+          gh release upload "$TAG" "$ASSET_PATH" --clobber
+          echo "已上传: $ASSET_PATH"
+
+      # ── 3) 以 Release 资产 + ipas/ 目录为准，对账生成 source.json ─────────────
+      - name: Sync source.json
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PROXY_BASE_URL: ${{ vars.PROXY_BASE_URL }}
+          NEW_IPA_PATH: ${{ steps.fetch.outputs.path }}
+        run: |
+          set -euo pipefail
+          python3 scripts/sync_source.py \
+            --config config/source.config.json \
+            --out source.json \
+            --icons icons \
+            --metadata metadata \
+            --ipas ipas \
+            --new-ipa "$NEW_IPA_PATH"
+
+          COUNT=$(jq '.apps | length' source.json)
+          VERSIONS=$(jq '[.apps[].versions | length] | add // 0' source.json)
+          echo "apps=$COUNT" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## IPA 源同步结果"
+            echo ""
+            echo "- 应用数：$COUNT，版本记录数：$VERSIONS"
+            if [ "$COUNT" != "0" ]; then
+              echo ""
+              jq -r '.apps[] | "- **\(.name)** `\(.bundleIdentifier)` 最新 v\(.version)（共 \(.versions | length) 个版本）→ \(.downloadURL)"' source.json
+            else
+              echo ""
+              echo "> 没有可用的 IPA（Release 资产与 ipas/ 目录都为空），已跳过提交。"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ── 4) 提交 source.json 与 icons/（路径过滤不会触发自身）──────────────────
+      - name: Commit source.json & icons
+        if: steps.sync.outputs.apps != '0'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source.json icons
+          if git diff --cached --quiet; then
+            echo "source.json / icons 无变化，跳过提交"
+            exit 0
+          fi
+          git commit -m "chore(source): sync source.json [skip ci]"
+          git push

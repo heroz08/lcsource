@@ -1,0 +1,13 @@
+# 大文件一律不进 git（IPA 走 GitHub Release 资产）
+*.ipa
+incoming/
+dist/
+
+# 运行时产物
+__pycache__/
+*.pyc
+
+# 本地环境与系统文件
+.env
+bot/.env
+.DS_Store

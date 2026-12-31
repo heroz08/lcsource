@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+从直链（TG Bot 复制的 CDN 直链等）下载 IPA 到 incoming/<资产名>.ipa，
+校验它是合法 IPA 并按统一规则命名，供后续 gh release upload 使用。
+
+用法：
+  python3 scripts/fetch_ipa.py --url "https://..." [--name "可选自定义文件名.ipa"] [--out-dir incoming]
+
+输出：
+  - 文件写到 incoming/<资产名>.ipa（incoming/ 已 gitignore）
+  - 向 GITHUB_OUTPUT 写入 asset=<资产名>、path=<文件路径>、bundle=<包名>、version=<版本>
+  - 终端打印一行 JSON 摘要
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import urllib.request
+from pathlib import Path
+
+import generate_source as gs
+
+UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+)
+
+
+def sanitize_custom_name(name: str) -> str:
+    """用户指定文件名 → ASCII 安全的 .ipa 文件名（非 ASCII 字符会被替换）。"""
+    stem = name.strip()
+    if stem.lower().endswith(".ipa"):
+        stem = stem[:-4]
+    return gs.safe_name(stem) + ".ipa"
+
+
+def download(url: str, dest: Path, retries: int = 3, timeout: int = 120) -> None:
+    last_err: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as fh:
+                shutil.copyfileobj(resp, fh, length=1024 * 256)
+            if dest.stat().st_size == 0:
+                raise IOError("下载内容为空")
+            return
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            print(f"下载失败（第 {attempt}/{retries} 次）: {exc}", flush=True)
+    raise SystemExit(f"下载失败: {url} -> {last_err}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="从直链下载并校验 IPA")
+    ap.add_argument("--url", required=True)
+    ap.add_argument("--name", default="", help="可选自定义文件名（仅 ASCII 保留，其余替换为下划线）")
+    ap.add_argument("--out-dir", default="incoming")
+    args = ap.parse_args()
+
+    if not args.url.startswith(("http://", "https://")):
+        raise SystemExit(f"无效的下载链接: {args.url}")
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp = out_dir / f".download-{os.getpid()}.part"
+
+    print(f"开始下载: {args.url}", flush=True)
+    download(args.url, tmp)
+    size = tmp.stat().st_size
+
+    try:
+        info = gs.parse_ipa(tmp)
+    except Exception as exc:  # noqa: BLE001
+        tmp.unlink(missing_ok=True)
+        raise SystemExit(f"下载的文件不是合法的 IPA（{exc}），已丢弃")
+
+    if size > 2 * 1024 * 1024 * 1024:
+        tmp.unlink(missing_ok=True)
+        raise SystemExit("文件超过 GitHub Release 单资产 2GB 上限，无法上传")
+
+    asset = sanitize_custom_name(args.name) if args.name.strip() else gs.asset_file_name(info)
+    final = out_dir / asset
+    tmp.replace(final)
+
+    summary = {
+        "asset": asset,
+        "path": final.as_posix(),
+        "size": size,
+        "bundleIdentifier": info["bundleIdentifier"],
+        "name": info["name"],
+        "version": info["version"],
+        "buildVersion": info["buildVersion"],
+    }
+    print("下载完成: " + json.dumps(summary, ensure_ascii=False), flush=True)
+
+    gh_out = os.environ.get("GITHUB_OUTPUT")
+    if gh_out:
+        with open(gh_out, "a", encoding="utf-8") as fh:
+            for k in ("asset", "path", "size", "bundleIdentifier", "version", "buildVersion"):
+                v = str(summary[k]).replace("\n", " ")
+                fh.write(f"{k}={v}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
