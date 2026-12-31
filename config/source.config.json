@@ -1,0 +1,27 @@
+{
+  "name": "我的 IPA 源",
+  "identifier": "com.heroz08.lcsource",
+  "subtitle": "自建 IPA 源 · 自动解析",
+  "description": "个人 IPA 软件源，上传 IPA 后由 GitHub Actions 自动解析并生成。",
+  "iconURL": "",
+  "headerURL": "",
+  "website": "https://github.com/heroz08/lcsource",
+  "tintColor": "#0A84FF",
+  "featuredApps": [],
+
+  "repo": "heroz08/lcsource",
+  "branch": "main",
+  "proxyBaseURL": "https://ipa-source-proxy.zilongerdai.workers.dev",
+  "releaseTag": "apps",
+  "iconsDir": "icons",
+
+  "defaults": {
+    "developerName": "Unknown Developer",
+    "category": "utilities",
+    "tintColor": "#0A84FF",
+    "subtitle": "",
+    "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+    "versionDescription": "",
+    "screenshots": []
+  }
+}
