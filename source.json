@@ -6,7 +6,8 @@
   "website": "https://github.com/heroz08/lcsource",
   "tintColor": "#0A84FF",
   "featuredApps": [
-    "com.ss.iphone.ugc.Aweme"
+    "com.ss.iphone.ugc.Aweme",
+    "com.ysjf.lutcamera"
   ],
   "apps": [
     {
@@ -32,6 +33,32 @@
           "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.ss.iphone.ugc.Aweme-41.7.0-417015.ipa",
           "size": 701031968,
           "minOSVersion": "15.0"
+        }
+      ]
+    },
+    {
+      "name": "飓风相机",
+      "bundleIdentifier": "com.ysjf.lutcamera",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.ysjf.lutcamera.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "1.8.6",
+      "buildVersion": "226",
+      "size": 79519109,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.ysjf.lutcamera-1.8.6-226.ipa",
+      "minOSVersion": "17.0",
+      "versions": [
+        {
+          "version": "1.8.6",
+          "buildVersion": "226",
+          "date": "2026-12-31T07:11:15Z",
+          "localizedDescription": "飓风相机 1.8.6 (build 226)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.ysjf.lutcamera-1.8.6-226.ipa",
+          "size": 79519109,
+          "minOSVersion": "17.0"
         }
       ]
     }
