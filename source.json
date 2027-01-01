@@ -5,10 +5,6 @@
   "description": "个人 IPA 软件源，上传 IPA 后由 GitHub Actions 自动解析并生成。",
   "website": "https://github.com/heroz08/lcsource",
   "tintColor": "#0A84FF",
-  "featuredApps": [
-    "com.ss.iphone.ugc.Aweme",
-    "com.ysjf.lutcamera"
-  ],
   "apps": [
     {
       "name": "抖音",
@@ -59,6 +55,136 @@
           "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.ysjf.lutcamera-1.8.6-226.ipa",
           "size": 79519109,
           "minOSVersion": "17.0"
+        }
+      ]
+    },
+    {
+      "name": "X",
+      "bundleIdentifier": "com.atebits.Tweetie2",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.atebits.Tweetie2.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "12.53",
+      "buildVersion": "29",
+      "size": 283424869,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.atebits.Tweetie2-12.53-29.ipa",
+      "minOSVersion": "15.4",
+      "versions": [
+        {
+          "version": "12.53",
+          "buildVersion": "29",
+          "date": "2026-12-31T07:17:01Z",
+          "localizedDescription": "X 12.53 (build 29)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.atebits.Tweetie2-12.53-29.ipa",
+          "size": 283424869,
+          "minOSVersion": "15.4"
+        }
+      ]
+    },
+    {
+      "name": "番茄小说",
+      "bundleIdentifier": "com.dragon.read",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.dragon.read.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "7.4.9",
+      "buildVersion": "7.4.9.32",
+      "size": 339423242,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.dragon.read-7.4.9-7.4.9.32.ipa",
+      "minOSVersion": "15.0.1",
+      "versions": [
+        {
+          "version": "7.4.9",
+          "buildVersion": "7.4.9.32",
+          "date": "2026-12-31T07:17:22Z",
+          "localizedDescription": "番茄小说 7.4.9 (build 7.4.9.32)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.dragon.read-7.4.9-7.4.9.32.ipa",
+          "size": 339423242,
+          "minOSVersion": "15.0.1"
+        }
+      ]
+    },
+    {
+      "name": "YouTube",
+      "bundleIdentifier": "com.google.ios.youtube",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.google.ios.youtube.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "21.40.5",
+      "buildVersion": "21.40.5",
+      "size": 158032039,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.google.ios.youtube-21.40.5-21.40.5.ipa",
+      "minOSVersion": "17.0",
+      "versions": [
+        {
+          "version": "21.40.5",
+          "buildVersion": "21.40.5",
+          "date": "2026-12-31T07:17:29Z",
+          "localizedDescription": "YouTube 21.40.5 (build 21.40.5)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.google.ios.youtube-21.40.5-21.40.5.ipa",
+          "size": 158032039,
+          "minOSVersion": "17.0"
+        }
+      ]
+    },
+    {
+      "name": "TikTok",
+      "bundleIdentifier": "com.zhiliaoapp.musically",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.zhiliaoapp.musically.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "48.3.0",
+      "buildVersion": "483034",
+      "size": 605719211,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.zhiliaoapp.musically-48.3.0-483034.ipa",
+      "minOSVersion": "15.0",
+      "versions": [
+        {
+          "version": "48.3.0",
+          "buildVersion": "483034",
+          "date": "2026-12-31T07:18:13Z",
+          "localizedDescription": "TikTok 48.3.0 (build 483034)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.zhiliaoapp.musically-48.3.0-483034.ipa",
+          "size": 605719211,
+          "minOSVersion": "15.0"
+        }
+      ]
+    },
+    {
+      "name": "红果短剧",
+      "bundleIdentifier": "com.phoenix.video",
+      "developerName": "Unknown Developer",
+      "subtitle": "",
+      "localizedDescription": "该安装包由仓库中的 IPA 自动解析生成。",
+      "iconURL": "https://ipa-source-proxy.zilongerdai.workers.dev/raw/heroz08/lcsource/main/icons/com.phoenix.video.png",
+      "tintColor": "#0A84FF",
+      "category": "utilities",
+      "version": "7.4.5",
+      "buildVersion": "7.4.5.33",
+      "size": 342124701,
+      "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.phoenix.video-7.4.5-7.4.5.33.ipa",
+      "minOSVersion": "15.0.1",
+      "versions": [
+        {
+          "version": "7.4.5",
+          "buildVersion": "7.4.5.33",
+          "date": "2027-01-01T02:45:23Z",
+          "localizedDescription": "红果短剧 7.4.5 (build 7.4.5.33)",
+          "downloadURL": "https://ipa-source-proxy.zilongerdai.workers.dev/dl/apps/com.phoenix.video-7.4.5-7.4.5.33.ipa",
+          "size": 342124701,
+          "minOSVersion": "15.0.1"
         }
       ]
     }
