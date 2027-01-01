@@ -132,9 +132,11 @@ jobs:
 
       # ── 4) 提交 source.json 与 icons/（路径过滤不会触发自身）──────────────────
       - name: Commit source.json & icons
+        id: commit
         if: steps.sync.outputs.apps != '0'
         run: |
           set -euo pipefail
+          echo "changed=false" >> "$GITHUB_OUTPUT"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add source.json icons
@@ -145,3 +147,64 @@ jobs:
           git commit -m "chore(source): sync source.json [skip ci]"
           # release 事件检出的是 tag，此时 HEAD 处于 detached 状态，必须显式指定目标分支
           git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # ── 5) Telegram 通知：成功且源有变化 或 失败时发消息（需要 TG_BOT_TOKEN / TG_CHAT_ID）──
+      - name: Notify Telegram
+        if: always()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          JOB_STATUS: ${{ job.status }}
+          COMMIT_CHANGED: ${{ steps.commit.outputs.changed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TG_BOT_TOKEN:-}" ] || [ -z "${TG_CHAT_ID:-}" ]; then
+            echo "未配置 TG_BOT_TOKEN / TG_CHAT_ID，跳过通知"
+            exit 0
+          fi
+          python3 - <<'PY' > /tmp/tg_msg.txt
+          import json, os
+          status = os.environ.get("JOB_STATUS", "")
+          changed = os.environ.get("COMMIT_CHANGED", "")
+          run_url = os.environ.get("RUN_URL", "")
+          lines = []
+          if status != "success":
+              lines.append(f"❌ IPA 源构建失败（{status}）")
+              lines.append(f"日志：{run_url}")
+          elif changed == "true":
+              try:
+                  src = json.load(open("source.json", encoding="utf-8"))
+              except Exception:
+                  src = {}
+              apps = src.get("apps") or []
+              versions = sum(len(a.get("versions") or []) for a in apps)
+              lines.append(f"✅ IPA 源已更新：{len(apps)} 个应用 / {versions} 个版本")
+              for a in apps[:15]:
+                  sub = a.get("subtitle") or ""
+                  lines.append(f"• {a.get('name')} v{a.get('version')}" + (f" {sub}" if sub else ""))
+              if len(apps) > 15:
+                  lines.append(f"…等共 {len(apps)} 个应用")
+              try:
+                  cfg = json.load(open("config/source.config.json", encoding="utf-8"))
+                  base = str(cfg.get("proxyBaseURL") or "").rstrip("/")
+                  if base:
+                      lines.append("")
+                      lines.append(f"源地址：{base}/source.json")
+              except Exception:
+                  pass
+          print("\n".join(lines))
+          PY
+          if [ ! -s /tmp/tg_msg.txt ]; then
+            echo "无内容需要通知（成功且 source.json 无变化）"
+            exit 0
+          fi
+          cat /tmp/tg_msg.txt
+          curl -sS --max-time 20 -o /tmp/tg_resp.json -X POST \
+            "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT_ID}" \
+            --data-urlencode "text@/tmp/tg_msg.txt" \
+            --data-urlencode "disable_web_page_preview=true"
+          echo
+          cat /tmp/tg_resp.json
