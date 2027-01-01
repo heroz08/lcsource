@@ -20,6 +20,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -39,27 +40,71 @@ def sanitize_custom_name(name: str) -> str:
     return gs.safe_name(stem) + ".ipa"
 
 
-def download(url: str, dest: Path, retries: int = 3, timeout: int = 120) -> None:
+def _head_text(data: bytes, n: int = 80) -> str:
+    return repr(data[:n].decode("utf-8", "replace"))
+
+
+def download_and_verify(url: str, dest: Path, retries: int = 5, timeout: int = 120) -> tuple[dict, int]:
+    """下载并校验 IPA；网络错误、被截断、返回网页/错误页、非 zip 等都可重试。
+
+    返回 (parse_ipa 的 info, 文件字节数)。全部失败时 raise SystemExit。
+    """
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-            with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as fh:
-                shutil.copyfileobj(resp, fh, length=1024 * 256)
-            if dest.stat().st_size == 0:
-                raise IOError("下载内容为空")
-            return
+            req = urllib.request.Request(
+                url, headers={"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "identity"}
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                status = getattr(resp, "status", 200)
+                ctype = resp.headers.get("Content-Type", "")
+                clen = (resp.headers.get("Content-Length") or "").strip()
+                with open(dest, "wb") as fh:
+                    shutil.copyfileobj(resp, fh, length=1024 * 256)
+            size = dest.stat().st_size
+            with open(dest, "rb") as fh:
+                head = fh.read(200)
+
+            if size == 0:
+                raise ValueError(f"下载内容为空（HTTP {status}, Content-Type: {ctype or '-'}）")
+            if clen.isdigit() and int(clen) != size:
+                raise ValueError(f"下载不完整：{size}/{clen} 字节（HTTP {status}）")
+            low = head.lstrip()[:10].lower()
+            if low.startswith((b"<!doctype", b"<html", b"<?xml", b"{", b"[")):
+                raise ValueError(
+                    f"返回的不是 IPA 而是响应文本（HTTP {status}, Content-Type: {ctype or '-'}, "
+                    f"{size} 字节, 开头: {_head_text(head)}）"
+                )
+            if head[:4] != b"PK\x03\x04":
+                raise ValueError(
+                    f"不是 ZIP 文件（HTTP {status}, Content-Type: {ctype or '-'}, "
+                    f"{size} 字节, 开头: {_head_text(head, 16)}）"
+                )
+            info = gs.parse_ipa(dest)
+            return info, size
+        except SystemExit:
+            raise
         except Exception as exc:  # noqa: BLE001
             last_err = exc
-            print(f"下载失败（第 {attempt}/{retries} 次）: {exc}", flush=True)
-    raise SystemExit(f"下载失败: {url} -> {last_err}")
+            print(f"下载/校验失败（第 {attempt}/{retries} 次）: {exc}", flush=True)
+            try:
+                dest.unlink(missing_ok=True)
+            except OSError:
+                pass
+            if attempt < retries:
+                delay = min(5 * attempt, 30)
+                print(f"  {delay}s 后重试…", flush=True)
+                time.sleep(delay)
+    raise SystemExit(f"下载失败（已重试 {retries} 次）: {url} -> {last_err}")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="从直链下载并校验 IPA")
     ap.add_argument("--url", required=True)
-    ap.add_argument("--name", default="", help="可选自定义文件名（仅 ASCII 保留，其余替换为下划线）")
+    ap.add_argument("--name", default="", help="可选自定义文件名（仅 ASCII 保留，其余替换成下划线）")
     ap.add_argument("--out-dir", default="incoming")
+    ap.add_argument("--retries", type=int, default=int(os.environ.get("DOWNLOAD_RETRIES", "5") or "5"))
+    ap.add_argument("--timeout", type=int, default=int(os.environ.get("DOWNLOAD_TIMEOUT", "120") or "120"))
     args = ap.parse_args()
 
     if not args.url.startswith(("http://", "https://")):
@@ -70,14 +115,7 @@ def main() -> int:
     tmp = out_dir / f".download-{os.getpid()}.part"
 
     print(f"开始下载: {args.url}", flush=True)
-    download(args.url, tmp)
-    size = tmp.stat().st_size
-
-    try:
-        info = gs.parse_ipa(tmp)
-    except Exception as exc:  # noqa: BLE001
-        tmp.unlink(missing_ok=True)
-        raise SystemExit(f"下载的文件不是合法的 IPA（{exc}），已丢弃")
+    info, size = download_and_verify(args.url, tmp, retries=max(1, args.retries), timeout=max(10, args.timeout))
 
     if size > 2 * 1024 * 1024 * 1024:
         tmp.unlink(missing_ok=True)
