@@ -25,7 +25,7 @@ import re
 import subprocess
 import sys
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -79,6 +79,17 @@ def iso_utc(dt: datetime | str) -> str:
 
 def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def bj_time_text(iso: str) -> str:
+    """把 UTC ISO 时间转成北京时间展示串（YYYY-MM-DD HH:MM）；解析失败时原样返回。"""
+    try:
+        dt = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return str(iso)
 
 
 def file_date(path: Path) -> str:
@@ -441,7 +452,10 @@ def assemble_source(
             or prev_app.get("developerName")
             or defaults.get("developerName")
             or "Unknown Developer",
-            "subtitle": meta.get("subtitle") or prev_app.get("subtitle") or defaults.get("subtitle") or "",
+            # LC 不渲染 versionDate / versions[].date，把最新版本时间写进 subtitle 让界面可见
+            "subtitle": meta.get("subtitle")
+            or defaults.get("subtitle")
+            or f"更新于 {bj_time_text(latest_v['date'])}",
             "localizedDescription": meta.get("localizedDescription")
             or prev_app.get("localizedDescription")
             or defaults.get("localizedDescription")
@@ -450,6 +464,7 @@ def assemble_source(
             "tintColor": tint,
             "category": meta.get("category") or prev_app.get("category") or defaults.get("category") or "utilities",
             "version": latest_v["version"],
+            "versionDate": latest_v["date"],
             **({"buildVersion": latest_v["buildVersion"]} if latest_v.get("buildVersion") else {}),
             "size": latest_v["size"],
             "downloadURL": latest_v["downloadURL"],
